@@ -889,18 +889,43 @@ async function askIA(timeoutMs = 25000) {
   } catch { return null; } finally { clearTimeout(t); }
 }
 
+/* ---- voz: "Ouvir" usa a voz do próprio aparelho (não gasta cota) ---- */
+const FALA = "speechSynthesis" in window && "SpeechSynthesisUtterance" in window;
+let falaBtn = null, falaFila = []; // a fila fica guardada: sem isso alguns navegadores cortam a fala no meio
+function calar() {
+  if (falaBtn) falaBtn.textContent = "🔊 Ouvir";
+  falaBtn = null; falaFila = [];
+  if (FALA) speechSynthesis.cancel();
+}
+function falar(text, btn) {
+  const parar = falaBtn === btn; calar(); if (parar) return;
+  const limpo = text.replace(/[\p{Extended_Pictographic}\u{1F1E6}-\u{1F1FF}\uFE0F\u200D]/gu, "").replace(/▼/g, "baixa-mar").replace(/▲/g, "preamar").replace(/•/g, "");
+  const partes = limpo.split(/\n+|(?<=[.!?]) +/).map(s => s.trim()).filter(s => /[\p{L}\d]/u.test(s));
+  if (!partes.length) return;
+  const vozes = speechSynthesis.getVoices(), voz = vozes.find(v => /^pt[-_]BR/i.test(v.lang)) || vozes.find(v => /^pt/i.test(v.lang));
+  const fim = () => { if (falaBtn === btn) calar(); };
+  falaBtn = btn; btn.textContent = "⏹ Parar";
+  falaFila = partes.map(p => { const u = new SpeechSynthesisUtterance(p); u.lang = "pt-BR"; if (voz) u.voice = voz; u.onerror = fim; return u; });
+  falaFila[falaFila.length - 1].onend = fim;
+  falaFila.forEach(u => speechSynthesis.speak(u));
+}
+
 const dMsgs = $("dMsgs");
 const orb = cls => el("span", { className: "orb " + cls }, el("img", { src: "fotos/dananfer.svg", alt: "", draggable: false }));
 const dScroll = () => dMsgs.scrollTo({ top: dMsgs.scrollHeight, behavior: "smooth" });
 function dAdd(text, who) {
   const b = el("div", { className: "dmsg " + who }); b.textContent = text;
+  if (who === "bot" && FALA) {
+    const o = el("button", { type: "button", className: "douvir", textContent: "🔊 Ouvir" });
+    o.onclick = () => falar(text, o); b.append(o);
+  }
   dMsgs.append(who === "bot" ? el("div", { className: "drow" }, orb("xs"), b) : b);
   dScroll(); return b;
 }
 let dBusy = false;
 async function dAsk(text, local) {
   if (dBusy) return;
-  dBusy = true;
+  dBusy = true; calar();
   $("dPanel").classList.add("chat");
   dAdd(text, "me");
   const typing = el("div", { className: "drow typing" }, orb("xs"), el("div", { className: "dmsg bot" }, el("i"), el("i"), el("i")));
@@ -930,6 +955,7 @@ function dOpen() {
   if (matchMedia("(min-width:600px)").matches) $("dInput").focus();
 }
 function dCloseFn() {
+  calar(); vozCancela();
   $("dBack").classList.remove("on"); $("dPanel").classList.remove("open");
   setTimeout(() => { $("dPanel").hidden = true; $("dBack").hidden = true; $("dFab").hidden = false; }, 260);
 }
@@ -938,7 +964,97 @@ $("dClose").onclick = dCloseFn;
 $("dBack").onclick = dCloseFn;
 document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("dPanel").hidden) dCloseFn(); });
 $("dInput").oninput = () => { $("dSend").disabled = !$("dInput").value.trim(); };
-$("dForm").onsubmit = e => { e.preventDefault(); const v = $("dInput").value.trim(); if (!v || dBusy) return; $("dInput").value = ""; $("dSend").disabled = true; dAsk(v); };
+$("dForm").onsubmit = e => { e.preventDefault(); const v = $("dInput").value.trim(); if (!v || dBusy || voz.st) return; $("dInput").value = ""; $("dSend").disabled = true; dAsk(v); };
+
+/* ---- voz: microfone → texto (Whisper, no mesmo Worker da Dananfer). O texto cai no campo para conferir antes de enviar. ---- */
+const VOZ_MAX = 30; // segundos
+const voz = { st: "", n: 0, rec: null, stream: null, t: null }; // st: "" | "pedindo" | "gravando" | "texto"
+const dNota = $("dNote"), D_NOTA = dNota.textContent;
+let notaT = null;
+function nota(t, erro) {
+  clearTimeout(notaT); dNota.textContent = t || D_NOTA; dNota.classList.toggle("on", !!t);
+  if (erro) notaT = setTimeout(() => nota(""), 7000);
+}
+function vozEstado(st) {
+  voz.st = st; const m = $("dMic");
+  m.classList.toggle("rec", st === "gravando"); m.disabled = st === "pedindo" || st === "texto";
+  m.setAttribute("aria-label", st === "gravando" ? "Parar de gravar" : "Falar a pergunta");
+  $("dInput").readOnly = !!st; $("dSend").disabled = !!st || !$("dInput").value.trim();
+}
+function vozSolta() {
+  clearInterval(voz.t); if (voz.stream) voz.stream.getTracks().forEach(t => t.stop());
+  voz.stream = voz.rec = null;
+}
+function vozCancela() { // fecha o microfone e descarta o áudio
+  if (!voz.st) return;
+  voz.n++; const r = voz.rec; if (r && r.state !== "inactive") r.stop();
+  vozSolta(); vozEstado(""); nota("");
+}
+// qualquer formato gravado pelo celular → WAV 16 kHz mono em base64; null = silêncio
+async function vozWav(blob) {
+  const buf = await new OfflineAudioContext(1, 1, 16000).decodeAudioData(await blob.arrayBuffer());
+  const n = Math.min(buf.length, VOZ_MAX * 16000), canais = Array.from({ length: buf.numberOfChannels }, (_, i) => buf.getChannelData(i));
+  const b = new Uint8Array(44 + n * 2), v = new DataView(b.buffer), txt = (o, s) => [...s].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+  txt(0, "RIFF"); v.setUint32(4, 36 + n * 2, true); txt(8, "WAVEfmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, 16000, true); v.setUint32(28, 32000, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); txt(36, "data"); v.setUint32(40, n * 2, true);
+  let pico = 0;
+  for (let i = 0; i < n; i++) {
+    let s = 0; for (const c of canais) s += c[i]; s = Math.max(-1, Math.min(1, s / canais.length));
+    pico = Math.max(pico, Math.abs(s)); v.setInt16(44 + i * 2, s * 32767, true);
+  }
+  if (n < 4800 || pico < .008) return null;
+  let bin = ""; for (let i = 0; i < b.length; i += 32768) bin += String.fromCharCode(...b.subarray(i, i + 32768));
+  return btoa(bin);
+}
+async function vozTexto(blob, n) {
+  vozEstado("texto"); nota("Transformando a sua fala em texto…");
+  const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 30000);
+  let texto = "", erro = "Não consegui entender o áudio agora. Tente de novo ou digite.";
+  try {
+    const audio = await vozWav(blob);
+    if (n !== voz.n) return;
+    if (audio) {
+      const r = await fetch(DANANFER_IA + "/voz", { method: "POST", headers: { "Content-Type": "text/plain", Authorization: "Bearer " + await Auth.token() }, signal: ctl.signal, body: audio });
+      if (r.ok) texto = String((await r.json()).texto || "").trim();
+      if (r.ok && !texto) erro = "Não ouvi nada. Fale mais perto do microfone.";
+    } else erro = "Não ouvi nada. Fale mais perto do microfone.";
+  } catch { if (!navigator.onLine) erro = "Sem internet para usar a voz. Dá para digitar."; } finally { clearTimeout(t); }
+  if (n !== voz.n) return;
+  const i = $("dInput");
+  if (texto) i.value = (i.value.trim() + " " + texto).trim();
+  vozEstado(""); i.scrollLeft = i.scrollWidth;
+  nota(texto ? "Confira o texto e toque em ↑ para enviar." : erro, true);
+}
+async function vozToque() {
+  if (voz.st === "gravando") { voz.rec.stop(); return; }
+  if (voz.st || dBusy) return;
+  if (!navigator.onLine) return nota("Sem internet para usar a voz. Dá para digitar.", true);
+  calar(); const n = ++voz.n; vozEstado("pedindo"); nota("Permita o uso do microfone…");
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true } });
+    if (n !== voz.n) { stream.getTracks().forEach(t => t.stop()); return; }
+    voz.stream = stream;
+    const rec = voz.rec = new MediaRecorder(stream), partes = [];
+    rec.ondataavailable = e => { if (e.data.size) partes.push(e.data); };
+    rec.onstop = () => { if (n !== voz.n) return; vozSolta(); vozTexto(new Blob(partes, { type: rec.mimeType }), n); };
+    rec.start(); vozEstado("gravando");
+    const ini = Date.now(), passo = () => {
+      const s = Math.floor((Date.now() - ini) / 1000);
+      if (s >= VOZ_MAX) { clearInterval(voz.t); if (rec.state !== "inactive") rec.stop(); return; }
+      nota(`Gravando 0:${String(s).padStart(2, "0")} de 0:${VOZ_MAX}. Toque no quadrado para parar.`);
+    };
+    passo(); voz.t = setInterval(passo, 250);
+  } catch (e) {
+    if (n !== voz.n) return;
+    vozSolta(); vozEstado("");
+    nota(e && e.name === "NotAllowedError" ? "O microfone está bloqueado. Libere nos ajustes do celular para este app."
+      : e && e.name === "NotFoundError" ? "Não achei um microfone neste aparelho." : "Não consegui abrir o microfone. Dá para digitar.", true);
+  }
+}
+if (DANANFER_IA && navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder && window.OfflineAudioContext) {
+  $("dMic").hidden = false; $("dForm").classList.add("mic"); $("dMic").onclick = vozToque;
+}
+document.addEventListener("visibilitychange", () => { if (document.hidden) { calar(); if (voz.st === "gravando") vozCancela(); } });
 renderVoo(); renderMala(); renderHoteis(); renderCarro(); renderObs(); renderMares(); renderRoteiro(); renderGastos();
 {
   const h = location.hash.slice(1);

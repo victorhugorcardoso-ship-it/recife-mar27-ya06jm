@@ -663,6 +663,16 @@
            background:linear-gradient(135deg,#1e4e79,#2d6a8e); color:#fff; font-size:1.15rem; font-weight:700; display:grid; place-items:center; transition:opacity .15s, transform .12s; }
   #dSend:disabled { opacity:.3; cursor:default; }
   #dSend:not(:disabled):active { transform:translateY(-38%) scale(.92); }
+  #dForm.mic input { padding-right:98px; }
+  #dMic { position:absolute; right:58px; top:50%; transform:translateY(-38%); width:38px; height:38px; padding:0; border-radius:50%; border:0; cursor:pointer; background:transparent; color:#1e4e79; display:grid; place-items:center; }
+  #dMic[hidden] { display:none; }
+  #dMic i { display:none; width:12px; height:12px; border-radius:3px; background:#fff; }
+  #dMic:disabled { opacity:.35; }
+  #dMic.rec { background:#b3392f; color:#fff; animation:micpulse 1.4s infinite; } #dMic.rec svg { display:none; } #dMic.rec i { display:block; }
+  @keyframes micpulse { 0% { box-shadow:0 0 0 0 rgba(179,57,47,.45); } 100% { box-shadow:0 0 0 12px rgba(179,57,47,0); } }
+  @media (prefers-reduced-motion:reduce) { #dMic.rec { animation:none; } }
+  #dNote.on { font-size:.8rem; color:var(--ink); }
+  .douvir { display:block; margin:8px 0 0 -4px; padding:6px 10px; min-height:32px; border:0; border-radius:999px; background:var(--fill); color:var(--ink); font:500 .78rem/1.2 var(--sans); cursor:pointer; }
   .dnote { font-size:.66rem; padding:4px 14px calc(8px + env(safe-area-inset-bottom)); }
   #dPanel { padding-bottom:0; }
   @media (min-width:600px) { #dPanel { border-radius:28px; bottom:20px; right:20px; width:430px; } .grab { display:none; } .dhead { padding-top:14px; } }
@@ -1050,9 +1060,10 @@
   <div id="dChips"></div>
   <form id="dForm" autocomplete="off">
     <input type="text" id="dInput" placeholder="Pergunte sobre a viagem…" required>
+    <button type="button" id="dMic" aria-label="Falar a pergunta" hidden><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></svg><i></i></button>
     <button type="submit" id="dSend" aria-label="Enviar" disabled>↑</button>
   </form>
-  <p class="dnote">Respondo com os dados deste app, mesmo sem internet.</p>
+  <p class="dnote" id="dNote" role="status">Respondo com os dados deste app, mesmo sem internet.</p>
 </section>
 
 <script src="auth.js"></script>
