@@ -44,6 +44,10 @@ function el(tag, props = {}, ...kids) {
   e.append(...kids);
   return e;
 }
+// ícone do conjunto que está no index.html (nome fixo, nunca texto digitado)
+const ico = nome => { const s = document.createElementNS("http://www.w3.org/2000/svg", "svg"), u = document.createElementNS("http://www.w3.org/2000/svg", "use"); s.setAttribute("class", "ico"); s.setAttribute("aria-hidden", "true"); u.setAttribute("href", "#i-" + nome); s.append(u); return s; };
+const xBtn = (title, props = {}) => { const b = el("button", { className: "x", type: "button", title, ...props }, ico("x")); b.setAttribute("aria-label", title); return b; };
+const aviso = (ok, texto) => el("p", { className: "aviso" + (ok ? " ok" : "") }, ico(ok ? "check" : "triangle-alert"), el("span", { textContent: texto }));
 const brl = n => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 const mil = n => n.toLocaleString("pt-BR") + " milhas";
 const sumBy = (arr, f) => arr.reduce((a, b) => a + (f(b) || 0), 0);
@@ -56,7 +60,7 @@ $("pessoas").textContent = PEOPLE.length + " viajantes";
   const today = new Date(); today.setHours(0,0,0,0);
   const d = Math.round((TRIP_START - today) / 864e5);
   $("count").textContent = d > 0 ? `Faltam ${d} dia${d>1?"s":""} para a viagem` :
-                           today <= TRIP_END ? "Boa viagem! 🌴" : "Viagem concluída";
+                           today <= TRIP_END ? "Boa viagem!" : "Viagem concluída";
 })();
 
 /* ---------- abas ---------- */
@@ -67,10 +71,13 @@ function showTab(t) {
   if (t === "tempo") { renderTempo(); refreshWeather(false); }
   document.querySelectorAll(".panel").forEach(p => p.classList.toggle("active", p.id === "p-" + t));
   document.querySelectorAll(".tabbtn").forEach(b => b.classList.toggle("active", b.dataset.tab === t));
-  const HT = { voo: ["Voos", "recife-hero"], mala: ["Mala", "boa-viagem"], roteiro: ["Roteiro", "marco-zero"], tempo: ["Tempo e marés", "gales-maragogi"], gastos: ["Gastos", "porto-de-galinhas"] };
-  if (HT[t]) { $("hTab").textContent = HT[t][0]; $("hBg").style.backgroundImage = `url("fotos/${HT[t][1]}.jpg")`; }
+  document.querySelectorAll(".tabbtn").forEach(b => b.dataset.tab === t ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current"));
+  const HT = { voo: ["Voos", "recife-hero"], mala: ["Mala", "boa-viagem"], roteiro: ["Roteiro", "piscinas-galinhas"], tempo: ["Tempo e marés", "gales-maragogi"], gastos: ["Gastos", "recife-noite"] };
+  if (HT[t]) { $("hTab").textContent = HT[t][0]; $("hBg").style.backgroundImage = `url("fotos/${HT[t][1]}.jpg")`;
+    const f = Object.values(PHOTOS).flat().find(p => p.f === HT[t][1] + ".jpg"), cr = $("hCred");
+    cr.hidden = !f; if (f) { cr.href = f.url; cr.textContent = "Foto: " + f.cred.replace(" · ", ", "); } }
   const ap = $("p-" + t); ap.classList.remove("enter"); void ap.offsetWidth; ap.classList.add("enter"); // animação de entrada
-  window.scrollTo(0, 0);
+  window.scrollTo({ top: 0, behavior: "instant" });
 }
 document.querySelectorAll(".tabbtn").forEach(b => b.onclick = () => showTab(b.dataset.tab));
 document.querySelectorAll("[data-go]").forEach(b => b.onclick = () => showTab(b.dataset.go));
@@ -95,12 +102,12 @@ function renderHome() {
       el("div", { className: "sh" }, el("span", { className: "tag", textContent: tag }), el("span", { className: "sd", textContent: dlong(f.data) }), el("span", { className: "fn", textContent: f.numero || "" })),
       el("div", { className: "sr" },
         el("div", { className: "p" }, el("b", { textContent: f.saida || "--:--" }), el("small", { textContent: airportCode(f.origem) + (city(f.origem) ? " · " + city(f.origem) : "") })),
-        el("div", { className: "ln" }, el("i", { textContent: "✈️" })),
+        el("div", { className: "ln" }, ico("plane")),
         el("div", { className: "p r" }, el("b", { textContent: f.chegada || "--:--" }, ...(plus ? [el("sup", { textContent: "+1" })] : [])),
           el("small", { textContent: airportCode(f.destino) + (city(f.destino) ? " · " + city(f.destino) : "") }))),
       plus ? el("div", { className: "plus", textContent: "Chega " + dlong(f.dataChegada) }) : "");
   };
-  state.voos.forEach((g, i) => {
+  state.voos.forEach(g => {
     const codes = el("div", { className: "codes" });
     g.pessoas.forEach(p => {
       const c = g.codigos[p] || {};
@@ -111,9 +118,9 @@ function renderHome() {
         el("div", {}, el("b", { textContent: p }), el("small", { textContent: extra })),
         el("div", { className: "code" }, el("small", { textContent: label }), el("b", { textContent: main || "—" }))));
     });
-    const card = el("div", { className: "card pass" + (i === 0 ? " first" : "") },
+    const card = el("div", { className: "pass" },
       el("div", { className: "band", style: "background:" + g.cor }, el("b", { textContent: g.companhia || "Voo" }), el("span", { textContent: g.cabine || "" })),
-      seg("IDA", g.ida), el("div", { className: "perf" }), seg("VOLTA", g.volta), el("div", { className: "perf" }), codes);
+      seg("Ida", g.ida), seg("Volta", g.volta), el("div", { className: "perf" }), codes);
     const cta = el("button", { className: "cta", textContent: "Ver dados do voo" });
     cta.onclick = () => showTab("voo");
     card.append(cta);
@@ -123,8 +130,8 @@ function renderHome() {
   const today = new Date(); today.setHours(0,0,0,0);
   const d = Math.round((TRIP_START - today) / 864e5);
   if (d > 0) { $("hDays").textContent = d; $("hDaysT").textContent = d === 1 ? "dia para embarcar" : "dias para embarcar"; $("hDaysS").textContent = "Decolagem em 08 de março"; }
-  else if (today <= TRIP_END) { $("hDays").textContent = "🌴"; $("hDaysT").textContent = "Você está em Recife!"; $("hDaysS").textContent = "Volta em 13 de março"; }
-  else { $("hDays").textContent = "✔"; $("hDaysT").textContent = "Viagem concluída"; $("hDaysS").textContent = ""; }
+  else if (today <= TRIP_END) { $("hDays").textContent = `${1 - d}º`; $("hDaysT").textContent = "dia de viagem, de 6"; $("hDaysS").textContent = "Volta em 13 de março"; }
+  else { $("hDays").replaceChildren(ico("check")); $("hDaysT").textContent = "Viagem concluída"; $("hDaysS").textContent = ""; }
 
   const pct = (a, b) => b ? Math.round(100 * a / b) : 0;
   const v = stat(state.voo);
@@ -142,25 +149,24 @@ function renderHome() {
       if (!it.done && !next) next = { day, it };
   if (next) {
     const [y, m, dd] = next.day.date.split("-");
-    nx.append(el("div", { className: "dot", textContent: "📍" }),
-      el("div", {}, el("b", { textContent: next.it.text }), el("small", { textContent: `${dd}/${m}${next.it.time ? " às " + next.it.time : ""}${next.day.title ? " · " + next.day.title : ""}` })));
+    nx.append(el("small", { textContent: "Próxima no roteiro" }), el("b", { textContent: next.it.text }),
+      el("span", { textContent: `${dd}/${m}${next.it.time ? " às " + next.it.time : ""}${next.day.title ? " · " + next.day.title : ""}` }));
   } else {
-    nx.append(el("div", { className: "dot", textContent: "🗺️" }), el("div", {}, el("b", { textContent: "Nada planejado ainda" }), el("small", { textContent: "Adicione atividades na aba Roteiro" })));
+    nx.append(el("small", { textContent: "Próxima no roteiro" }), el("b", { textContent: "Nada planejado ainda" }), el("span", { textContent: "Adicione atividades na aba Roteiro" }));
   }
   const car = state.carro, hc = $("hCar"); hc.innerHTML = "";
-  hc.append(el("div", { className: "next" },
-    el("div", { className: "dot", textContent: "🚗", style: "background:#e6f7ee" }),
+  hc.append(el("div", { className: "linha" }, ico("car"),
     el("div", {}, el("b", { textContent: `${car.empresa} · ${car.grupo}` }),
-      el("small", { textContent: `${dm(car.retirada)} ${car.retiradaHora} → ${dm(car.devolucao)} ${car.devolucaoHora} · ${car.local}` }),
+      el("small", { textContent: `${dm(car.retirada)} às ${car.retiradaHora} até ${dm(car.devolucao)} às ${car.devolucaoHora}` }),
+      el("small", { textContent: car.local }),
       el("small", { textContent: "Reserva " + car.reserva }))));
   const hh = $("hHotel"); hh.innerHTML = "";
   state.hoteis.forEach(h => {
-    hh.append(el("div", { className: "next", style: "margin-bottom:10px" },
-      el("div", { className: "dot", textContent: "🏨", style: "background:#e6f7ee" }),
+    hh.append(el("div", { className: "linha" }, ico("bed-double"),
       el("div", {}, el("b", { textContent: h.nome }), el("small", { textContent: `${dm(h.checkin)} ${h.checkinHora || ""} → ${dm(h.checkout)} ${h.checkoutHora || ""} · ${nights(h)} noite${nights(h) > 1 ? "s" : ""}` }))));
   });
   const gaps = uncoveredNights();
-  hh.append(el("p", { className: "note", style: "margin:4px 0 0", textContent: gaps.length ? "⚠️ Sem hospedagem nas noites de: " + gaps.join(", ") : "✅ Todas as noites têm hospedagem." }));
+  hh.append(aviso(!gaps.length, gaps.length ? "Sem hospedagem nas noites de " + gaps.join(", ") : "Todas as noites têm hospedagem."));
   const crew = $("hCrew"); crew.innerHTML = "";
   PEOPLE.forEach(p => crew.append(el("div", { className: "av" }, el("i", { textContent: p[0] }), p)));
 }
@@ -188,7 +194,7 @@ function copyBtn(code) {
   return b;
 }
 function renderFlightSheet() {
-  const box = $("flights"); box.innerHTML = ""; box.className = "";
+  const box = $("flights"); box.innerHTML = ""; 
   const W = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"]; // (WD é declarado mais abaixo no arquivo)
   const dlong = iso => { const [y, m, d] = iso.split("-").map(Number); return `${W[new Date(y, m - 1, d).getDay()]}, ${String(d).padStart(2, "0")}/${String(m).padStart(2, "0")}`; };
   state.voos.forEach(g => {
@@ -200,19 +206,20 @@ function renderFlightSheet() {
         el("div", { className: "fl1" }, el("span", { className: "ftag", textContent: tag }), el("span", { textContent: dlong(f.data) }), el("b", { textContent: f.numero })),
         el("div", { className: "fl2" },
           el("div", {}, el("b", { textContent: f.saida }), el("small", { textContent: f.origem })),
-          el("i", { textContent: "✈️" }),
-          el("div", { className: "r" }, el("b", { textContent: f.chegada + (plus ? " +1" : "") }), el("small", { textContent: f.destino })))));
+          el("div", { className: "ln" }, ico("plane")),
+          el("div", { className: "r" }, el("b", { textContent: f.chegada }, ...(plus ? [el("sup", { textContent: "+1" })] : [])), el("small", { textContent: f.destino })))));
     }
     g.pessoas.forEach(p => {
       const c = g.codigos[p] || {};
       const codes = el("div", { className: "fcodes" });
       if (c.webcheckin) codes.append(el("div", { className: "fcode main" }, el("small", { textContent: "Web check-in" }), el("b", { textContent: c.webcheckin }), copyBtn(c.webcheckin)));
       if (c.reserva) codes.append(el("div", { className: "fcode" }, el("small", { textContent: "Nº da reserva" }), el("b", { textContent: c.reserva }), copyBtn(c.reserva)));
-      sheet.append(el("div", { className: "fpax" }, el("div", { className: "fname" }, el("i", { textContent: p[0] }), p), codes));
+      if (p === g.pessoas[0]) sheet.append(el("div", { className: "perf" }));
+      sheet.append(el("div", { className: "fpax", style: p === g.pessoas[0] ? "border:0" : "" }, el("div", { className: "fname" }, el("i", { textContent: p[0] }), p), codes));
     });
     box.append(sheet);
   });
-  box.append(el("p", { className: "lockbar", textContent: "🔒 Dados das reservas protegidos: ninguém consegue alterar por aqui." }));
+  box.append(el("p", { className: "lockbar" }, ico("lock"), "Dados das reservas protegidos: ninguém consegue alterar por aqui."));
 }
 renderFlightSheet();
 function renderPax() { // assentos e bagagem: redesenha quando chega alteração de outro celular
@@ -221,9 +228,9 @@ PEOPLE.forEach(p => {
   const f = (key, lab, ph) => {
     const i = el("input", { type: "text", value: state.pax[p][key], placeholder: ph });
     i.oninput = () => { state.pax[p][key] = i.value; save(); };
-    return el("div", {}, el("label", { textContent: lab }), i);
+    i.setAttribute("aria-label", lab + ", " + p); return el("div", {}, el("label", { textContent: lab }), i);
   };
-  $("pax").append(el("div", { className: "box", style: "margin-bottom:10px" },
+  $("pax").append(el("div", {},
     el("h3", { textContent: p }),
     el("div", { className: "grid3" }, f("idaSeat", "Assento ida", "12A"), f("voltaSeat", "Assento volta", "14C"), f("bag", "Bagagem", "1 despachada"))));
 });
@@ -234,7 +241,7 @@ function renderVoo() {
   state.voo.forEach(it => {
     const cb = el("input", { type: "checkbox", checked: it.done });
     cb.onchange = () => { it.done = cb.checked; save(); renderVoo(); };
-    const x = el("button", { className: "x", textContent: "✕", title: "Remover" });
+    const x = xBtn("Remover");
     x.onclick = () => { state.voo = state.voo.filter(o => o !== it); save(); renderVoo(); };
     box.append(el("div", { className: "item" + (it.done ? " done" : "") }, cb, el("span", { className: "t", textContent: it.text }), x));
   });
@@ -259,19 +266,20 @@ function renderMala() {
     tabs.append(b);
   });
   const person = PEOPLE[state.current], list = state.lists[person], s = stat(list);
-  $("progressTxt").textContent = `${person} — ${s.done} de ${s.total} itens (${s.total ? Math.round(100*s.done/s.total) : 0}%)`;
+  $("progressTxt").textContent = `${person} já separou ${s.done} de ${s.total} itens`;
+  $("malaPct").textContent = (s.total ? Math.round(100*s.done/s.total) : 0) + "%";
   $("progress").style.width = (s.total ? 100*s.done/s.total : 0) + "%";
   const box = $("items"); box.innerHTML = "";
   for (const c of [...new Set([...CATS, ...list.map(i => i.cat)])]) {
     const its = list.filter(i => i.cat === c);
     if (!its.length) continue;
-    box.append(el("div", { className: "cat", textContent: c }));
+    const grupo = el("div", { className: "grupo" }, el("div", { className: "cat", textContent: c })); box.append(grupo);
     for (const it of its) {
       const cb = el("input", { type: "checkbox", checked: it.done });
       cb.onchange = () => { it.done = cb.checked; save(); renderMala(); };
-      const x = el("button", { className: "x", textContent: "✕", title: "Remover" });
+      const x = xBtn("Remover");
       x.onclick = () => { state.lists[person] = list.filter(o => o !== it); save(); renderMala(); };
-      box.append(el("div", { className: "item" + (it.done ? " done" : "") }, cb, el("span", { className: "t", textContent: it.text }), x));
+      grupo.append(el("div", { className: "item" + (it.done ? " done" : "") }, cb, el("span", { className: "t", textContent: it.text }), x));
     }
   }
 }
@@ -302,44 +310,43 @@ function fmtPhone(p) {
   const m = p.match(/^55(\d{2})(\d{4,5})(\d{4})$/);
   return m ? `+55 ${m[1]} ${m[2]}-${m[3]}` : p;
 }
+const novo = (texto, form) => el("details", { className: "novo" }, el("summary", {}, ico("plus"), texto), form);
+const botoesRota = q => [el("a", { className: "waze", href: wazeUrl(q), target: "_blank", rel: "noopener", title: "Abrir a rota no Waze" }, ico("navigation"), "Waze"),
+  el("a", { className: "waze", href: mapsUrl(q), target: "_blank", rel: "noopener", title: "Ver no Google Maps" }, ico("map-pin"), "Maps")];
 function renderHoteis() {
   const box = $("hoteis"); box.innerHTML = "";
-  const dl = (iso, hora) => { if (!iso) return "—"; const [y, m, d] = iso.split("-").map(Number); return `${WD[new Date(y, m - 1, d).getDay()]}, ${String(d).padStart(2, "0")}/${String(m).padStart(2, "0")}${hora ? " · " + hora : ""}`; };
+  const dl = (iso, hora) => { if (!iso) return "—"; const [y, m, d] = iso.split("-").map(Number); return `${WD[new Date(y, m - 1, d).getDay()]}, ${String(d).padStart(2, "0")}/${String(m).padStart(2, "0")}${hora ? "\nàs " + hora : ""}`; };
   const info = (label, value) => value ? el("div", { className: "hi" }, el("small", { textContent: label }), el("b", { textContent: value })) : "";
   state.hoteis.forEach(h => {
-    const mapa = el("a", { className: "maplink", textContent: "Ver no mapa ›", target: "_blank", rel: "noopener",
-      href: "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(h.nome + " " + (h.endereco || "")) });
-    const tel = el("div", { className: "tels" });
-    (h.telefones || []).forEach(t => tel.append(el("a", { href: "tel:+" + t, textContent: "📞 " + fmtPhone(t) })));
-    const del = el("button", { className: "x", textContent: "✕", title: "Remover hospedagem" });
+    const lugar = h.nome + " " + (h.endereco || "");
+    const tel = el("div", { className: "tels" }, ...botoesRota(lugar));
+    (h.telefones || []).forEach(t => tel.append(el("a", { className: "waze", href: "tel:+" + t }, ico("phone"), fmtPhone(t))));
+    const del = el("button", { type: "button", className: "tirar", textContent: "Remover hospedagem" });
     del.onclick = () => { if (!confirm("Remover " + h.nome + "?")) return; state.hoteis = state.hoteis.filter(o => o !== h); save(); renderHoteis(); };
     const card = el("div", { className: "card hotel" },
-      el("div", { className: "hband" }, el("div", {}, el("b", { textContent: h.nome }), el("span", { textContent: h.estrelas ? " " + "★".repeat(h.estrelas) : "" })),
-        el("span", { style: "display:flex;gap:6px" }, mapa, el("a", { className: "maplink", textContent: "Waze ›", target: "_blank", rel: "noopener", href: wazeUrl(h.nome + " " + (h.endereco || "")) }))),
-      el("div", { className: "hbody" },
-        h.endereco ? el("p", { className: "note", style: "margin:0 0 6px", textContent: "📍 " + h.endereco }) : "", tel,
+      el("div", {}, el("h2", { textContent: h.nome }),
+        h.estrelas ? el("div", { className: "estrelas", textContent: "★".repeat(h.estrelas), role: "img", ariaLabel: h.estrelas + " estrelas" }) : "",
+        h.endereco ? el("p", { className: "note", style: "margin:4px 0 0", textContent: h.endereco }) : "", tel,
         el("div", { className: "stay" },
           el("div", {}, el("small", { textContent: "Check-in" }), el("b", { textContent: dl(h.checkin, h.checkinHora) })),
           el("div", { className: "nn", textContent: nights(h) + (nights(h) === 1 ? " noite" : " noites") }),
           el("div", { className: "r" }, el("small", { textContent: "Check-out" }), el("b", { textContent: dl(h.checkout, h.checkoutHora) }))),
         el("div", { className: "hgrid" },
           info("Quarto", h.quarto), info("Camas", h.camas), info("Titular", h.titular), info("Hóspedes", h.hospedes), info("Regime", h.regime)),
-        (h.reserva || h.codigoEstab) ? el("div", { className: "codes", style: "padding:10px 0 0" },
+        (h.reserva || h.codigoEstab) ? el("div", { className: "codes", style: "margin-top:16px" },
           h.reserva ? el("div", { className: "cd" }, el("div", {}, el("small", { textContent: h.reservaTipo || "Reserva" })), el("div", { className: "code" }, el("b", { textContent: h.reserva }))) : "",
-          h.codigoEstab ? el("div", { className: "cd" }, el("div", {}, el("small", { textContent: "Código do estabelecimento" })), el("div", { className: "code" }, el("b", { style: "font-size:.95rem", textContent: h.codigoEstab }))) : "") : "",
-        (h.comodidades && h.comodidades.length) ? el("div", {}, el("h3", { textContent: "Comodidades", style: "margin:14px 0 6px" }),
-          el("div", { className: "amen" }, ...h.comodidades.map(c => el("span", { textContent: "✓ " + c })))) : "",
-        el("div", { style: "text-align:right" }, del)));
+          h.codigoEstab ? el("div", { className: "cd" }, el("div", {}, el("small", { textContent: "Código do estabelecimento" })), el("div", { className: "code" }, el("b", { textContent: h.codigoEstab }))) : "") : "",
+        (h.comodidades && h.comodidades.length) ? el("div", {}, el("h3", { textContent: "Comodidades" }),
+          el("div", { className: "amen" }, ...h.comodidades.map(c => el("span", {}, ico("check"), c)))) : "",
+        del));
     box.append(card);
   });
   const gaps = uncoveredNights();
-  box.append(el("p", { className: "note", style: "margin:0 4px 12px", textContent: gaps.length ? "⚠️ Sem hospedagem cadastrada nas noites de: " + gaps.join(", ") : "✅ Todas as noites têm hospedagem." }));
-  const f = el("form", { className: "add card" },
-    el("input", { type: "text", placeholder: "Outra hospedagem (nome)", required: true, id: "nhNome", autocomplete: "off", style: "flex:1 1 100%" }),
-    el("input", { type: "date", id: "nhIn", required: true, title: "Check-in" }), el("input", { type: "date", id: "nhOut", required: true, title: "Check-out" }),
-    el("input", { type: "text", placeholder: "Endereço (opcional)", id: "nhEnd", autocomplete: "off", style: "flex:1 1 100%" }),
+  const f = el("form", { className: "add" },
+    el("input", { type: "text", placeholder: "Outra hospedagem (nome)", required: true, id: "nhNome", autocomplete: "off", className: "full" }),
+    el("input", { type: "date", id: "nhIn", required: true, title: "Check-in", ariaLabel: "Data de check-in" }), el("input", { type: "date", id: "nhOut", required: true, title: "Check-out", ariaLabel: "Data de check-out" }),
+    el("input", { type: "text", placeholder: "Endereço (opcional)", id: "nhEnd", autocomplete: "off", className: "full" }),
     el("button", { className: "btn", type: "submit", textContent: "Adicionar hospedagem" }));
-  f.style.marginTop = "0";
   f.onsubmit = e => {
     e.preventDefault();
     if ($("nhOut").value <= $("nhIn").value) { alert("O check-out precisa ser depois do check-in."); return; }
@@ -347,7 +354,7 @@ function renderHoteis() {
       checkin: $("nhIn").value, checkinHora: "", checkout: $("nhOut").value, checkoutHora: "", comodidades: [] });
     save(); renderHoteis();
   };
-  box.append(f);
+  box.append(el("div", { className: "card" }, aviso(!gaps.length, gaps.length ? "Sem hospedagem cadastrada nas noites de " + gaps.join(", ") : "Todas as noites têm hospedagem."), novo("Adicionar hospedagem", f)));
 }
 
 /* ---------- MARÉS ---------- */
@@ -366,35 +373,51 @@ function bestLow(entries) {
   const lows = entries.filter(e => e[0] === "B" && e[1] >= "06:00" && e[1] <= "17:30").sort((a, b) => a[2] - b[2]);
   return lows[0] || null;
 }
+// desenho do sobe e desce do dia: curva suave entre os horários da tábua (só ilustra; os números ficam embaixo)
+function desenhaMare(entries, best) {
+  const min = t => { const [h, m] = t.split(":").map(Number); return h * 60 + m; };
+  const pts = entries.map(e => [min(e[1]), e[2]]), box = el("div", { className: "mapa" });
+  if (pts.length < 2) return box;
+  const a = pts[0], b = pts[pts.length - 1], all = [[a[0] - 372, pts[1][1]], ...pts, [b[0] + 372, pts[pts.length - 2][1]]];
+  const topo = Math.max(2.6, ...pts.map(p => p[1])), y = v => 76 - 70 * v / topo;
+  const nivel = t => { let i = 0; while (i < all.length - 2 && t > all[i + 1][0]) i++; const [t0, v0] = all[i], [t1, v1] = all[i + 1]; const f = Math.min(1, Math.max(0, (t - t0) / ((t1 - t0) || 1))); return v0 + (v1 - v0) * (1 - Math.cos(Math.PI * f)) / 2; };
+  let d = ""; for (let t = 0; t <= 1440; t += 20) d += `${t ? "L" : "M"}${t} ${y(nivel(t)).toFixed(1)}`;
+  const N = "http://www.w3.org/2000/svg", s = document.createElementNS(N, "svg");
+  s.setAttribute("viewBox", "0 0 1440 84"); s.setAttribute("preserveAspectRatio", "none"); s.setAttribute("class", "onda-dia"); s.setAttribute("aria-hidden", "true");
+  [["agua", d + "L1440 84L0 84Z"], ["crista", d]].forEach(([c, v]) => { const p = document.createElementNS(N, "path"); p.setAttribute("class", c); p.setAttribute("d", v); s.append(p); });
+  box.append(s);
+  entries.forEach((e, i) => box.append(el("i", { className: e === best ? "best" : "", style: `left:${pts[i][0] / 14.4}%;top:${y(e[2]).toFixed(1)}px` })));
+  return box;
+}
 function renderMares() {
   const tabs = $("maresTabs"); tabs.innerHTML = "";
   Object.entries(MARES_LOC).forEach(([k, v]) => {
-    const b = el("button", { className: "chip" + (state.maresSel === k ? " active" : ""), type: "button", textContent: v.nome });
+    const b = el("button", { className: "chip" + (state.maresSel === k ? " active" : ""), ariaPressed: String(state.maresSel === k), type: "button", textContent: v.nome });
     b.onclick = () => { state.maresSel = k; save(); renderMares(); };
     tabs.append(b);
   });
   const loc = MARES_LOC[state.maresSel], data = state.mares[state.maresSel];
-  const box = $("maresBox"); box.innerHTML = "";
+  const box = $("maresBox"); box.innerHTML = ""; box.className = maresEditing ? "edit" : "";
   Object.keys(data).sort().forEach(date => {
     const entries = data[date].sort((a, b) => a[1].localeCompare(b[1]));
     const [y, m, d] = date.split("-").map(Number);
     const isTour = date === loc.passeio, best = bestLow(entries);
     const head = el("div", { className: "mhead" }, el("b", { textContent: `${WD[new Date(y, m - 1, d).getDay()]}, ${String(d).padStart(2, "0")}/${String(m).padStart(2, "0")}` }),
-      isTour ? el("span", { className: "mtour", textContent: "🏖️ dia das " + loc.oque }) : "");
+      isTour ? el("span", { className: "mtour", textContent: "Dia das " + loc.oque }) : "");
     const wrap = el("div", { className: "mday" + (isTour ? " tour" : "") }, head);
     if (!maresEditing) {
-      const row = el("div", { className: "mrow" });
-      entries.forEach(e => row.append(el("span", { className: "tide " + (e[0] === "B" ? "low" : "high") + (best && e === best ? " best" : ""), textContent: `${e[0] === "B" ? "▼" : "▲"} ${e[1]} · ${fmtH(e[2])} m` })));
+      wrap.append(desenhaMare(entries, best));
+      const row = el("div", { className: "mares" });
+      entries.forEach(e => row.append(el("span", { className: e === best ? "best" : "" }, e[1], el("small", { textContent: fmtH(e[2]) + " m" }), el("small", { textContent: e[0] === "B" ? "baixa" : "alta" }))));
       wrap.append(row);
-      if (best) wrap.append(el("div", { className: "mnote " + (best[2] <= 0.5 ? "ok" : "warn"),
-        textContent: best[2] <= 0.5 ? `✅ Melhor baixa-mar do dia: ${best[1]} (${fmtH(best[2])} m). Chegue cerca de 1h30 antes.` : `⚠️ A menor baixa-mar do dia é ${best[1]} (${fmtH(best[2])} m): acima de 0,5 m.` }));
-      else wrap.append(el("div", { className: "mnote warn", textContent: "⚠️ Sem baixa-mar durante o dia (06:00–17:30)." }));
+      wrap.append(best ? aviso(best[2] <= 0.5, best[2] <= 0.5 ? `Melhor baixa-mar às ${best[1]}. Chegue cerca de 1h30 antes.` : `A menor baixa-mar do dia é às ${best[1]} e fica acima de 0,5 m.`)
+        : aviso(false, "Sem baixa-mar durante o dia (06:00 às 17:30)."));
     } else {
       entries.forEach(e => {
-        const tipo = el("select", {}, new Option("▲ Preamar", "A"), new Option("▼ Baixa-mar", "B")); tipo.value = e[0];
+        const tipo = el("select", {}, new Option("Alta", "A"), new Option("Baixa", "B")); tipo.value = e[0];
         const hora = el("input", { type: "time", value: e[1] });
-        const alt = el("input", { type: "text", inputMode: "decimal", value: fmtH(e[2]), style: "max-width:80px" });
-        const x = el("button", { className: "x", type: "button", textContent: "✕", title: "Remover" });
+        const alt = el("input", { type: "text", inputMode: "decimal", value: fmtH(e[2]), ariaLabel: "Altura em metros" });
+        const x = xBtn("Remover");
         tipo.onchange = () => { e[0] = tipo.value; save(); };
         hora.onchange = () => { if (hora.value) { e[1] = hora.value; save(); renderMares(); } };
         alt.onchange = () => { const n = parseFloat(alt.value.replace(",", ".")); if (isFinite(n)) { e[2] = n; save(); } alt.value = fmtH(e[2]); };
@@ -407,8 +430,8 @@ function renderMares() {
     }
     box.append(wrap);
   });
-  $("maresFonte").textContent = `✅ Dados da Marinha do Brasil (DHN/CHM), estação ${loc.estacao}, a mais próxima de ${loc.nome}. Conferido: os valores batem exatamente com a tábua oficial. Na praia o horário pode variar alguns minutos. Altura em metros.`;
-  $("maresEdit").textContent = maresEditing ? "✔️ Concluir edição" : "✏️ Editar valores";
+  $("maresFonte").textContent = `Dados da Marinha do Brasil (DHN/CHM), estação ${loc.estacao}, a mais próxima de ${loc.nome}. Conferido: os valores batem exatamente com a tábua oficial. Na praia o horário pode variar alguns minutos. Altura em metros.`;
+  $("maresEdit").textContent = maresEditing ? "Concluir edição" : "Editar valores";
 }
 $("maresEdit").onclick = () => { maresEditing = !maresEditing; renderMares(); };
 $("maresReset").onclick = () => {
@@ -419,20 +442,18 @@ $("maresReset").onclick = () => {
 /* ---------- CARRO ---------- */
 function renderCarro() {
   const c = state.carro, box = $("carro"); box.innerHTML = "";
-  const dl = (iso, hora) => { const [y, m, d] = iso.split("-").map(Number); return `${WD[new Date(y, m - 1, d).getDay()]}, ${String(d).padStart(2, "0")}/${String(m).padStart(2, "0")} · ${hora}`; };
+  const dl = (iso, hora) => { const [y, m, d] = iso.split("-").map(Number); return `${WD[new Date(y, m - 1, d).getDay()]}, ${String(d).padStart(2, "0")}/${String(m).padStart(2, "0")}\nàs ${hora}`; };
   const dias = Math.round((new Date(c.devolucao) - new Date(c.retirada)) / 864e5);
   box.append(el("div", { className: "card hotel" },
-    el("div", { className: "hband", style: "background:linear-gradient(135deg,#2f5d3a,#4a7c4e)" },
-      el("div", {}, el("b", { textContent: "🚗 " + c.empresa }), el("span", { textContent: "  " + c.grupo, style: "color:#fff;letter-spacing:0;font-size:.85rem" }))),
-    el("div", { className: "hbody" },
-      el("p", { className: "note", style: "margin:0 0 10px", textContent: c.modelo + (c.digital ? " · retirada digital" : "") }),
+    el("div", {}, el("h2", { textContent: c.empresa }),
+      el("p", { className: "note", style: "margin:4px 0 0", textContent: c.grupo + ", " + c.modelo + (c.digital ? ", retirada digital" : "") }),
       el("div", { className: "stay" },
         el("div", {}, el("small", { textContent: "Retirada" }), el("b", { textContent: dl(c.retirada, c.retiradaHora) })),
         el("div", { className: "nn", textContent: dias + " diárias" }),
         el("div", { className: "r" }, el("small", { textContent: "Devolução" }), el("b", { textContent: dl(c.devolucao, c.devolucaoHora) }))),
       el("div", { className: "hgrid" }, el("div", { className: "hi" }, el("small", { textContent: "Retirada e devolução" }), el("b", { textContent: c.local })),
         el("div", { className: "hi" }, el("small", { textContent: "Franquia de km" }), el("b", { textContent: c.km }))),
-      el("div", { className: "codes", style: "padding:12px 0 0" },
+      el("div", { className: "codes", style: "margin-top:16px" },
         el("div", { className: "cd" }, el("div", {}, el("small", { textContent: "Código da reserva" })), el("div", { className: "code" }, el("b", { textContent: c.reserva })))),
       el("p", { className: "note", textContent: "Os custos do aluguel estão na aba Gastos." }))));
 }
@@ -443,7 +464,7 @@ function renderObs() {
   state.obs.forEach(o => {
     const cb = el("input", { type: "checkbox", checked: o.done });
     cb.onchange = () => { o.done = cb.checked; save(); renderObs(); };
-    const x = el("button", { className: "x", textContent: "✕", title: "Remover" });
+    const x = xBtn("Remover");
     x.onclick = () => { state.obs = state.obs.filter(i => i !== o); save(); renderObs(); };
     box.append(el("div", { className: "item" + (o.done ? " done" : "") }, cb, el("span", { className: "t", textContent: o.text }), x));
   });
@@ -523,35 +544,45 @@ function photoStrip(date) {
   ph.forEach(p => box.append(el("div", { className: "ph" },
     el("img", { src: "fotos/" + p.f, alt: p.cap, loading: "lazy" }),
     el("div", { className: "cap" }, el("span", { textContent: p.cap }),
-      el("a", { href: p.url, target: "_blank", rel: "noopener", textContent: "foto: " + p.cred, title: "Ver a foto original e a licença" })))));
+      el("a", { href: p.url, target: "_blank", rel: "noopener", textContent: "Foto: " + p.cred.replace(" · ", ", "), title: "Ver a foto original e a licença" })))));
   return [box];
 }
+// menu dos dias: destaca o dia que está na tela
+function marcaDia() {
+  if (state.tab !== "roteiro") return;
+  const dias = [...document.querySelectorAll(".day")], links = $("diasNav").children;
+  let n = 0; dias.forEach((c, i) => { if (c.getBoundingClientRect().top < 220) n = i; });
+  [...links].forEach((l, i) => l.classList.toggle("on", i === n));
+}
+addEventListener("scroll", marcaDia, { passive: true });
 function renderRoteiro() {
-  const box = $("days"); box.innerHTML = "";
+  const box = $("days"), nav = $("diasNav"); box.innerHTML = ""; nav.innerHTML = "";
   state.days.forEach(day => {
     const [y, m, d] = day.date.split("-").map(Number);
     const dt = new Date(y, m - 1, d);
-    const title = el("input", { type: "text", value: day.title, placeholder: "Título do dia (ex.: Praia de Boa Viagem)" });
-    title.oninput = () => { day.title = title.value; save(); };
-    const head = el("div", { className: "daytitle" },
-      el("div", { className: "dn" }, el("b", { textContent: String(d).padStart(2, "0") + "/" + String(m).padStart(2, "0") }), el("span", { textContent: WD[dt.getDay()] })),
-      title);
-    const card = el("div", { className: "card" }, head, ...photoStrip(day.date));
+    const title = el("textarea", { rows: 1, value: day.title, placeholder: "Título do dia", ariaLabel: `Título do dia ${d}` });
+    title.oninput = () => { if (/\n/.test(title.value)) title.value = title.value.replace(/\n+/g, " "); day.title = tit.dataset.v = title.value; save(); };
+    const tit = el("div", { className: "tit" }, title); tit.dataset.v = day.title || title.placeholder;
+    title.onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); title.blur(); } };
+    const card = el("div", { className: "dcorpo" }, el("div", { className: "daytitle" },
+      el("div", { className: "dn" }, el("b", { textContent: String(d).padStart(2, "0") }), WD[dt.getDay()]), tit));
+    const secao = el("div", { className: "card day", id: "dia-" + d }, ...photoStrip(day.date), card);
+    const ir = el("a", { href: "#dia-" + d }, el("b", { textContent: String(d).padStart(2, "0") }), WD[dt.getDay()]);
+    ir.onclick = e => { e.preventDefault(); $("dia-" + d).scrollIntoView(); };
+    nav.append(ir);
     day.items.sort((a, b) => ikey(a).localeCompare(ikey(b)));
-    day.items.forEach(it => {
+    day.items.forEach((it, i) => {
       const cb = el("input", { type: "checkbox", checked: it.done });
       cb.onchange = () => { it.done = cb.checked; save(); renderRoteiro(); };
-      const x = el("button", { className: "x", textContent: "✕", title: "Remover" });
+      const x = xBtn("Remover");
       x.onclick = () => { if (!confirm(`Apagar "${it.text}" do roteiro? Some para todos.`)) return; day.items = day.items.filter(o => o !== it); save(); renderRoteiro(); };
-      card.append(el("div", { className: "item ri" + (it.done ? " done" : "") },
-        cb, el("span", { className: "h", textContent: it.time || it.per || "—" }), el("span", { className: "t", textContent: it.text }),
-        ...(wazeFor(it.text) ? [el("span", { className: "nav" },
-          el("a", { className: "waze", href: wazeFor(it.text), target: "_blank", rel: "noopener", textContent: "🚗 Waze", title: "Abrir a rota no Waze" }),
-          el("a", { className: "waze gmaps", href: mapsFor(it.text), target: "_blank", rel: "noopener", textContent: "📍 Maps", title: "Ver no Google Maps" }))] : []), x));
+      card.append(el("div", { className: "item ri" + (it.done ? " done" : "") + (i === day.items.length - 1 ? " last" : "") },
+        cb, el("span", { className: "h", textContent: it.time || it.per || "Sem horário" }), el("span", { className: "t", textContent: it.text }),
+        ...(placeFor(it.text) ? [el("span", { className: "nav" }, ...botoesRota(placeFor(it.text)))] : []), x));
     });
-    const time = el("input", { type: "time" });
-    const text = el("input", { type: "text", placeholder: "Atividade, passeio, restaurante...", required: true, autocomplete: "off" });
-    time.style.flex = "0 0 110px"; text.style.flex = "1 1 160px";
+    const time = el("input", { type: "time", ariaLabel: "Horário" });
+    const text = el("input", { type: "text", placeholder: "Atividade ou lugar", ariaLabel: "Atividade ou lugar", required: true, autocomplete: "off" });
+    time.style.flex = "0 0 118px"; text.style.flex = "1 1 160px";
     const form = el("form", { className: "add" }, time, text, el("button", { className: "btn", type: "submit", textContent: "Adicionar" }));
     form.onsubmit = e => {
       e.preventDefault();
@@ -559,9 +590,10 @@ function renderRoteiro() {
       day.items.push({ id: uid(), time: time.value, text: text.value.trim(), done: false });
       save(); renderRoteiro();
     };
-    card.append(form);
-    box.append(card);
+    card.append(novo("Adicionar atividade", form));
+    box.append(secao);
   });
+  marcaDia();
 }
 
 /* ---------- GASTOS ---------- */
@@ -574,6 +606,7 @@ function parseVal(s) {
   const n = parseFloat(s);
   return isFinite(n) ? n : NaN;
 }
+const GASTO_ICO = { Passagem: "plane", Hospedagem: "bed-double", "Alimentação": "utensils", Transporte: "car", Passeios: "sailboat", Compras: "shopping-bag" };
 function renderGastos() {
   const g = state.gastos;
   const total = sumBy(g, x => x.valor), totalMil = sumBy(g, x => x.milhas);
@@ -594,19 +627,19 @@ function renderGastos() {
   const who = $("whoList"); who.innerHTML = "";
   PEOPLE.forEach(p => {
     const mine = g.filter(x => x.who === p);
-    who.append(el("div", { className: "item" },
+    who.append(el("div", { className: "item" }, el("span", { className: "ini", textContent: p[0] }),
       el("span", { className: "t" }, p, el("small", { textContent: mine.length ? `${mine.length} lançamento${mine.length > 1 ? "s" : ""}` : "nenhum lançamento" })),
       el("span", { className: "v", textContent: fmtVal({ valor: sumBy(mine, x => x.valor), milhas: sumBy(mine, x => x.milhas) }) })));
   });
 
   const list = $("gastoList"); list.innerHTML = "";
-  if (!g.length) list.append(el("p", { className: "note", textContent: "Adicione o primeiro gasto acima." }));
+  if (!g.length) list.append(el("p", { className: "note", textContent: "Nenhum gasto anotado ainda." }));
   [...g].reverse().forEach(x => {
-    const del = el("button", { className: "x", textContent: "✕", title: "Remover" });
+    const del = xBtn("Remover");
     del.onclick = () => { if (!confirm(`Apagar o gasto "${x.desc}"? Some para todos.`)) return; state.gastos = state.gastos.filter(o => o !== x); save(); renderGastos(); };
-    list.append(el("div", { className: "item gi" },
-      el("span", { className: "t" }, x.desc, el("small", { textContent: `${x.cat} · pago por ${x.who}` })),
-      el("span", { className: "v", style: "text-align:right", textContent: fmtVal(x) }), del));
+    list.append(el("div", { className: "item gi" }, ico(GASTO_ICO[x.cat] || "receipt"),
+      el("span", { className: "t" }, x.desc, el("small", { textContent: `${x.cat}, pago por ${x.who}` })),
+      el("span", { className: "v", textContent: fmtVal(x) }), del));
   });
 }
 $("gastoForm").onsubmit = e => {
@@ -648,6 +681,7 @@ function wmo(c) {
   if (c >= 95) return ["⛈️", "Trovoadas"];
   return ["⛅", "Tempo variável"];
 }
+const wIco = c => c === 0 ? "sun" : c <= 2 ? "cloud-sun" : c === 3 ? "cloud" : c === 45 || c === 48 ? "cloud-fog" : c >= 51 && c <= 57 ? "cloud-drizzle" : c >= 61 && c <= 82 ? "cloud-rain" : c >= 95 ? "cloud-lightning" : "cloud-sun";
 const wDaysAhead = () => { const t = new Date(); t.setHours(0, 0, 0, 0); return Math.round((TRIP_START - t) / 864e5); };
 async function fetchWeather() {
   const out = {};
@@ -668,7 +702,7 @@ function renderTempo() {
     : ahead > 15 ? `A previsão real só fica disponível cerca de 15 dias antes da viagem (a partir de ~21/02). Por enquanto, médias oficiais de março (INMET, 1991–2020).`
     : "Toque em Atualizar para buscar a previsão (precisa de internet).";
   const sum = $("wSum"); sum.innerHTML = "";
-  sum.append(el("tr", {}, el("th", { textContent: "Média de março" }), el("th", { className: "n", textContent: "Máx" }), el("th", { className: "n", textContent: "Mín" }), el("th", { className: "n", textContent: "Chuva/mês" })));
+  sum.append(el("tr", {}, el("th", { textContent: "Lugar" }), el("th", { className: "n", textContent: "Máx" }), el("th", { className: "n", textContent: "Mín" }), el("th", { className: "n", textContent: "Chuva/mês" })));
   Object.entries(LOCS_W).forEach(([k, v]) => { const c = CLIMA[k];
     sum.append(el("tr", {}, el("td", { textContent: v.nome }), el("td", { className: "n", textContent: fdeg(c.tmax) + "°" }), el("td", { className: "n", textContent: fdeg(c.tmin) + "°" }), el("td", { className: "n", textContent: c.mm + " mm" }))); });
   const tabs = $("wTabs"); tabs.innerHTML = "";
@@ -681,23 +715,23 @@ function renderTempo() {
     const [y, m, d] = day.date.split("-").map(Number), w = liveW(k, day.date);
     const label = `${WD[new Date(y, m - 1, d).getDay()]} ${String(d).padStart(2, "0")}/${String(m).padStart(2, "0")}`;
     let ic, t1, t2, rr, tag;
-    if (w) { const [e, desc] = wmo(w[0]); ic = e; t1 = desc; t2 = `vento até ${Math.round(w[5])} km/h`; rr = `${Math.round(w[1])}° / ${Math.round(w[2])}°`; tag = el("span", { className: "wtag live", textContent: "previsão" }); t2 += ` · chuva ${w[4] ?? "—"}% (${fnum(Math.round(w[3] * 10) / 10)} mm)`; }
-    else { ic = "⛅"; t1 = ""; t2 = `☔ ${c.dias ? "1 dia em " + Math.round(31 / c.dias) : "~" + c.mm + " mm/mês"} · 💨 ${c.vento} km/h`; rr = `${fdeg(c.tmax)}° / ${fdeg(c.tmin)}°`; tag = el("span", { className: "wtag avg", textContent: "média histórica" }); }
-    box.append(el("div", { className: "wrow" }, el("div", { className: "wd", textContent: label }), el("div", { className: "wi", textContent: ic }),
-      el("div", { className: "wt" }, el("span", { textContent: t1 }), tag, el("small", { textContent: t2 })), el("div", { className: "wr", textContent: rr })));
+    if (w) { const desc = wmo(w[0])[1]; ic = wIco(w[0]); t1 = desc; t2 = `vento até ${Math.round(w[5])} km/h`; rr = [Math.round(w[1]) + "°", Math.round(w[2]) + "°"]; tag = el("span", { className: "wtag live", textContent: "previsão" }); t2 += ` · chuva ${w[4] ?? "—"}% (${fnum(Math.round(w[3] * 10) / 10)} mm)`; }
+    else { ic = "cloud-sun"; t1 = ""; t2 = `${c.dias ? "Chove 1 dia em " + Math.round(31 / c.dias) : "Chuva: ~" + c.mm + " mm no mês"}, vento ${c.vento} km/h`; rr = [fdeg(c.tmax) + "°", fdeg(c.tmin) + "°"]; tag = el("span", { className: "wtag avg", textContent: "Média histórica" }); }
+    box.append(el("div", { className: "wrow" }, el("div", { className: "wd", textContent: label }), el("div", { className: "wi" }, ico(ic)),
+      el("div", { className: "wt" }, el("span", { textContent: t1 }), tag, el("small", { textContent: t2 })), el("div", { className: "wr" }, rr[0], el("small", { textContent: rr[1] }))));
   });
   const tips = $("wTips"); tips.innerHTML = "";
-  [["🌦️", `Chuva: março é o começo da estação chuvosa. Em Recife chove (1 mm ou mais) em ~${CLIMA.recife.dias} dos 31 dias, ~${CLIMA.recife.mm} mm no mês, quase sempre em pancadas curtas. Leve uma capa de chuva leve e proteja o celular.`],
-   ["🌡️", `Calor: máximas perto de ${fdeg(CLIMA.recife.tmax)}° e mínimas perto de ${fdeg(CLIMA.recife.tmin)}°. Roupas leves, protetor solar e repelente.`],
-   ["🚤", "Passeios de jangada e às Galés podem ser cancelados com mar agitado ou chuva forte: confirme com a agência no próprio dia."],
-   ["ℹ️", `Médias: normais oficiais do INMET (1991–2020), medidas em estação. ${LOCS_W.galinhas.nome}: ${CLIMA.galinhas.est}. ${LOCS_W.maragogi.nome}: ${CLIMA.maragogi.est}. Previsão: Open-Meteo, mais confiável até ~7 dias antes; de 8 a 16 dias, use só como tendência.`]]
-    .forEach(([i, t]) => tips.append(el("div", { className: "wtip" }, el("span", { textContent: i }), el("span", { textContent: t }))));
+  [["cloud-rain", `Chuva: março é o começo da estação chuvosa. Em Recife chove (1 mm ou mais) em ~${CLIMA.recife.dias} dos 31 dias, ~${CLIMA.recife.mm} mm no mês, quase sempre em pancadas curtas. Leve uma capa de chuva leve e proteja o celular.`],
+   ["thermometer", `Calor: máximas perto de ${fdeg(CLIMA.recife.tmax)}° e mínimas perto de ${fdeg(CLIMA.recife.tmin)}°. Roupas leves, protetor solar e repelente.`],
+   ["sailboat", "Passeios de jangada e às Galés podem ser cancelados com mar agitado ou chuva forte: confirme com a agência no próprio dia."],
+   ["info", `Médias: normais oficiais do INMET (1991–2020), medidas em estação. ${LOCS_W.galinhas.nome}: ${CLIMA.galinhas.est}. ${LOCS_W.maragogi.nome}: ${CLIMA.maragogi.est}. Previsão: Open-Meteo, mais confiável até ~7 dias antes; de 8 a 16 dias, use só como tendência.`]]
+    .forEach(([i, t]) => tips.append(el("div", { className: "wtip" }, ico(i), el("span", { textContent: t }))));
 }
 async function refreshWeather(manual) {
   if (wDaysAhead() > 15 && !manual) return;
   if (wDaysAhead() > 15 && manual) { $("wStatus").textContent = "Ainda é cedo: a previsão real só existe cerca de 15 dias antes da viagem. Mostrando as médias históricas."; return; }
-  try { $("wRefresh").textContent = "…"; await fetchWeather(); } catch (e) { $("wStatus").textContent = "Não consegui buscar a previsão agora (sem internet?)."; $("wRefresh").textContent = "↻ Atualizar"; return; }
-  $("wRefresh").textContent = "↻ Atualizar"; renderTempo();
+  try { $("wRefresh").textContent = "…"; await fetchWeather(); } catch (e) { $("wStatus").textContent = "Não consegui buscar a previsão agora (sem internet?)."; $("wRefresh").textContent = "Atualizar"; return; }
+  $("wRefresh").textContent = "Atualizar"; renderTempo();
 }
 $("wRefresh").onclick = () => refreshWeather(true);
 function weatherAnswer(q, iso) {
@@ -893,7 +927,7 @@ async function askIA(timeoutMs = 25000) {
 const FALA = "speechSynthesis" in window && "SpeechSynthesisUtterance" in window;
 let falaBtn = null, falaFila = []; // a fila fica guardada: sem isso alguns navegadores cortam a fala no meio
 function calar() {
-  if (falaBtn) falaBtn.textContent = "🔊 Ouvir";
+  if (falaBtn) falaBtn.textContent = "Ouvir";
   falaBtn = null; falaFila = [];
   if (FALA) speechSynthesis.cancel();
 }
@@ -904,7 +938,7 @@ function falar(text, btn) {
   if (!partes.length) return;
   const vozes = speechSynthesis.getVoices(), voz = vozes.find(v => /^pt[-_]BR/i.test(v.lang)) || vozes.find(v => /^pt/i.test(v.lang));
   const fim = () => { if (falaBtn === btn) calar(); };
-  falaBtn = btn; btn.textContent = "⏹ Parar";
+  falaBtn = btn; btn.textContent = "Parar";
   falaFila = partes.map(p => { const u = new SpeechSynthesisUtterance(p); u.lang = "pt-BR"; if (voz) u.voice = voz; u.onerror = fim; return u; });
   falaFila[falaFila.length - 1].onend = fim;
   falaFila.forEach(u => speechSynthesis.speak(u));
@@ -916,7 +950,7 @@ const dScroll = () => dMsgs.scrollTo({ top: dMsgs.scrollHeight, behavior: "smoot
 function dAdd(text, who) {
   const b = el("div", { className: "dmsg " + who }); b.textContent = text;
   if (who === "bot" && FALA) {
-    const o = el("button", { type: "button", className: "douvir", textContent: "🔊 Ouvir" });
+    const o = el("button", { type: "button", className: "douvir", textContent: "Ouvir" });
     o.onclick = () => falar(text, o); b.append(o);
   }
   dMsgs.append(who === "bot" ? el("div", { className: "drow" }, orb("xs"), b) : b);
@@ -939,12 +973,12 @@ async function dAsk(text, local) {
   typing.remove(); dAdd(ans, "bot");
   dBusy = false;
 }
-const D_SUG = [["✈️", "Reserva de voo: " + PEOPLE[PEOPLE.length - 1].split(" ")[0]], ["📅", "Para onde vamos no dia 10?"], ["🏨", "Pousada"], ["🚗", "Carro alugado"],
-               ["💰", "Quanto gastamos?"], ["🌊", "Maré em Maragogi"], ["⛅", "Previsão do tempo"], ["⏳", "Quanto falta?"]];
-D_SUG.forEach(([ic, t]) => { const b = el("button", { type: "button", textContent: ic + " " + t }); b.onclick = () => dAsk(t, true); $("dChips").append(b); });
+const D_SUG = [["plane", "Reserva de voo: " + PEOPLE[PEOPLE.length - 1].split(" ")[0]], ["calendar-days", "Para onde vamos no dia 10?"], ["bed-double", "Pousada"], ["car", "Carro alugado"],
+               ["wallet", "Quanto gastamos?"], ["waves", "Maré em Maragogi"], ["cloud-sun", "Previsão do tempo"], ["hourglass", "Quanto falta?"]];
+D_SUG.forEach(([ic, t]) => { const b = el("button", { type: "button" }, ico(ic), t); b.onclick = () => dAsk(t, true); $("dChips").append(b); });
 function dWelcome() {
   const grid = el("div", { className: "dsug" });
-  D_SUG.forEach(([ic, t]) => { const b = el("button", { type: "button" }, el("span", { textContent: ic }), el("b", { textContent: t })); b.onclick = () => dAsk(t, true); grid.append(b); });
+  D_SUG.forEach(([ic, t]) => { const b = el("button", { type: "button" }, ico(ic), el("b", { textContent: t })); b.onclick = () => dAsk(t, true); grid.append(b); });
   dMsgs.append(el("div", { className: "dwelcome" }, orb("lg"),
     el("h3", { textContent: "Oi, sou a Dananfer," }), el("p", { textContent: "no que posso ajudar?" }), grid));
 }
@@ -1023,7 +1057,7 @@ async function vozTexto(blob, n) {
   const i = $("dInput");
   if (texto) i.value = (i.value.trim() + " " + texto).trim();
   vozEstado(""); i.scrollLeft = i.scrollWidth;
-  nota(texto ? "Confira o texto e toque em ↑ para enviar." : erro, true);
+  nota(texto ? "Confira o texto e toque na seta para enviar." : erro, true);
 }
 async function vozToque() {
   if (voz.st === "gravando") { voz.rec.stop(); return; }
@@ -1061,30 +1095,15 @@ renderVoo(); renderMala(); renderHoteis(); renderCarro(); renderObs(); renderMar
   showTab($("p-" + h) ? h : "home");
 }
 
-// títulos: o emoji do começo vira um "ícone" num quadradinho arredondado
-function iconizeH2() {
-  document.querySelectorAll("h2").forEach(h => {
-    if (h.querySelector(".hic")) return;
-    const n = h.firstChild; if (!n || n.nodeType !== 3) return;
-    const m = n.nodeValue.match(/^\s*(\p{Extended_Pictographic}[\uFE0F\u200D\p{Extended_Pictographic}]*)\s*/u);
-    if (!m) return;
-    n.nodeValue = n.nodeValue.slice(m[0].length);
-    h.prepend(el("span", { className: "hic", textContent: m[1] }));
-  });
-}
-iconizeH2();
-new MutationObserver(() => iconizeH2()).observe(document.querySelector("main"), { childList: true, subtree: true });
-
 /* ---- sincronização entre os celulares (Firebase Realtime Database) ---- */
 const LOCAL_KEYS = ["tab", "current", "maresSel", "wSel", "weather", "voosV"]; // só deste aparelho
 const READ_ONLY = ["voos"]; // vem da nuvem e nunca é enviado (as regras do banco também bloqueiam)
 const enc = s => encodeURIComponent(s).replace(/\./g, "%2E");
 const synced = {};       // último valor conhecido na nuvem, por chave
 var syncReady = false, syncTimer = null, syncBusy = false, pendingRender = false; // var: save() pode rodar antes desta linha
-const syncUI = el("div", { id: "syncPill", textContent: "☁︎ conectando…" });
-syncUI.style.cssText = "position:fixed;top:calc(env(safe-area-inset-top,0px) + 4px);right:8px;z-index:5;font:600 10px system-ui,sans-serif;padding:3px 8px;border-radius:99px;background:rgba(0,0,0,.55);color:#fff;pointer-events:none;opacity:.8";
+const syncUI = el("div", { id: "syncPill", textContent: "conectando…" });
 document.body.append(syncUI);
-const setSync = (t, ok) => { syncUI.textContent = t; syncUI.style.background = ok ? "rgba(20,120,60,.8)" : "rgba(0,0,0,.55)"; };
+const setSync = (t, ok) => { syncUI.textContent = t; syncUI.classList.toggle("ok", ok); };
 
 function sharedMap() {
   const m = {};
@@ -1121,8 +1140,8 @@ async function pushDirty() {
   try {
     const r = await fetch(await Auth.dbUrl(), { method: "PATCH", body: JSON.stringify(patch) });
     if (!r.ok) throw new Error(r.status);
-    Object.assign(synced, patch); ok = true; setSync("☁︎ sincronizado", true);
-  } catch (e) { setSync(/^Error: 40[13]$/.test(e) ? "☁︎ sem permissão" : "☁︎ sem conexão", false); }
+    Object.assign(synced, patch); ok = true; setSync("sincronizado", true);
+  } catch (e) { setSync(/^Error: 40[13]$/.test(e) ? "sem permissão" : "sem conexão", false); }
   syncBusy = false;
   const c2 = sharedMap(); if (ok && Object.keys(c2).some(k => !READ_ONLY.includes(k) && synced[k] !== c2[k])) syncDirty();
 }
@@ -1143,9 +1162,9 @@ async function pullRemote(first) {
       applyKey(k, remote[k]); synced[k] = remote[k]; changed = true;
     }
     if (changed) { localStorage.setItem(KEY, JSON.stringify(state)); rerenderAll(); }
-    syncReady = true; setSync("☁︎ sincronizado", true);
+    syncReady = true; setSync("sincronizado", true);
     pushDirty(); // envia o que só existe aqui (primeiro uso: semeia a nuvem)
-  } catch (e) { setSync(/^Error: 40[13]$/.test(e) ? "☁︎ sem permissão" : "☁︎ sem conexão", false); }
+  } catch (e) { setSync(/^Error: 40[13]$/.test(e) ? "sem permissão" : "sem conexão", false); }
 }
 let pullT = null;
 const pullSoon = () => { clearTimeout(pullT); pullT = setTimeout(() => pullRemote(false), 300); };
