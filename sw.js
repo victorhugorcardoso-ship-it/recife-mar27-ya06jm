@@ -1,4 +1,4 @@
-const CACHE = "viagem-recife-v27";
+const CACHE = "viagem-recife-v28";
 const FILES = ["./", "./index.html", "./auth.js", "./app.js", "./manifest.json", "./icon-180.png", "./icon-192.png", "./icon-512.png", "./fonts/inter-normal.woff2", "./fonts/instrument-serif-normal.woff2", "./fonts/instrument-serif-italic.woff2",
   "./fotos/recife-hero.jpg", "./fotos/carneiros-hero.jpg", "./fotos/recife-noite.jpg", "./fotos/marco-zero.jpg", "./fotos/porto-de-galinhas.jpg", "./fotos/piscinas-galinhas.jpg",
   "./fotos/carneiros.jpg", "./fotos/gales-maragogi.jpg", "./fotos/antunes.jpg", "./fotos/boa-viagem.jpg", "./fotos/dananfer.svg"];

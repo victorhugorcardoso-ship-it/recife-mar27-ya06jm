@@ -68,16 +68,17 @@
   .hx-bg { position:absolute; inset:0 0 auto; height:min(66svh,600px); z-index:-1; overflow:hidden; }
   .hx-bg::before { content:""; position:absolute; inset:0; background:url("fotos/carneiros-hero.jpg") 74% 40%/cover no-repeat; animation:deriva 36s ease-in-out infinite alternate; }
   .hx-bg::after { content:""; position:absolute; inset:0; background:linear-gradient(180deg,rgba(8,56,65,.34) 0%,rgba(8,56,65,0) 24%,rgba(8,56,65,0) 40%,rgba(8,56,65,.66) 74%,var(--mar) 100%); }
-  .hx-in { max-width:1160px; margin:0 auto; padding:0 var(--margem) 76px; }
-  .hx-head { min-height:min(62svh,560px); display:flex; flex-direction:column; justify-content:flex-end; padding-bottom:26px; }
-  .hx-title { font-family:var(--serif); font-size:clamp(6.6rem,34vw,9rem); line-height:.8; letter-spacing:-.045em; margin-left:-.03em; text-shadow:0 4px 40px rgba(4,32,38,.4); }
-  .hx-sub { font-family:var(--serif); font-size:1.5rem; line-height:1.2; margin:20px 0 0; max-width:17em; text-wrap:balance; text-shadow:0 1px 14px rgba(4,32,38,.55); }
-  .hx-ticket { display:grid; gap:24px; }
+  /* no celular, a capa inteira (até as paradas da viagem) cabe acima do menu, com as barras do navegador à mostra */
+  .hx-in { max-width:1160px; margin:0 auto; padding:calc(44px + env(safe-area-inset-top)) var(--margem) 76px; box-sizing:border-box; display:flex; flex-direction:column; min-height:calc(100vh - var(--barra) + 58px); min-height:calc(100svh - var(--barra) + 58px); }
+  .hx-head { flex:1; display:flex; flex-direction:column; justify-content:flex-end; padding-bottom:clamp(16px,3svh,28px); }
+  .hx-title { font-family:var(--serif); font-size:clamp(5rem,min(34vw,19svh),9rem); line-height:.8; letter-spacing:-.045em; margin-left:-.03em; text-shadow:0 4px 40px rgba(4,32,38,.4); }
+  .hx-sub { font-family:var(--serif); font-size:1.5rem; line-height:1.2; margin:clamp(12px,2.6svh,20px) 0 0; max-width:17em; text-wrap:balance; text-shadow:0 1px 14px rgba(4,32,38,.55); }
+  .hx-ticket { display:grid; gap:clamp(14px,2.8svh,24px); }
   .tk-count { display:flex; align-items:center; gap:16px; }
-  .tk-count b { font-family:var(--serif); font-weight:400; font-size:6rem; line-height:.78; letter-spacing:-.04em; color:var(--sol); }
+  .tk-count b { font-family:var(--serif); font-weight:400; font-size:clamp(4.6rem,13svh,6rem); line-height:.78; letter-spacing:-.04em; color:var(--sol); }
   .tk-count span { display:block; font-weight:600; font-size:1.12rem; line-height:1.25; }
   .tk-count small { color:rgba(255,255,255,.78); font-size:.92rem; }
-  .tk-stats { margin:0; font-size:.98rem; color:rgba(255,255,255,.88); display:grid; gap:8px; }
+  .tk-stats { margin:0; font-size:.98rem; color:rgba(255,255,255,.88); display:flex; flex-wrap:wrap; gap:8px 20px; }
   .tk-stats span { display:flex; align-items:center; gap:8px; }
   .tk-stats .ico { color:var(--sol); }
   .tk-route { list-style:none; margin:0; padding:0; display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); }
@@ -295,7 +296,7 @@
     .panel.active, .cols { gap:26px; } .c2 { grid-template-columns:1fr 1fr; align-items:start; } .c2w { grid-template-columns:minmax(0,1.25fr) minmax(0,1fr); align-items:start; } .c3 { grid-template-columns:repeat(3,minmax(0,1fr)); }
     h2 { font-size:2.3rem; margin-bottom:22px; } #hPasses, #flights { grid-template-columns:1fr 1fr; gap:26px; } #flights .lockbar { grid-column:1 / -1; }
     .hx { height:min(calc(100svh - var(--topo) - 40px),760px); min-height:600px; } .hx-bg { height:100%; } .hx-bg::before { background-position:50% 46%; } .hx-bg::after { background:linear-gradient(180deg,rgba(8,56,65,.1) 0%,rgba(8,56,65,0) 35%,rgba(8,56,65,.55) 72%,rgba(8,56,65,.9) 100%); }
-    .hx-in { height:100%; display:grid; grid-template-columns:minmax(0,1fr) 440px; gap:48px; align-items:end; padding-bottom:104px; } .hx-head { min-height:0; padding:0; } .hx-title { font-size:clamp(10rem,17vw,15rem); } .hx-sub { font-size:1.9rem; margin-top:26px; }
+    .hx-in { height:100%; min-height:0; padding-top:0; display:grid; grid-template-columns:minmax(0,1fr) 440px; gap:48px; align-items:end; padding-bottom:104px; } .hx-head { min-height:0; padding:0; } .hx-title { font-size:clamp(10rem,17vw,15rem); } .hx-sub { font-size:1.9rem; margin-top:26px; }
     .hx-ticket { background:var(--mar); border-radius:26px; padding:30px; box-shadow:0 30px 60px -20px rgba(4,30,36,.6); }
     .prox b { font-size:3rem; }
     /* abas: título no mar, foto à direita (sem esticar a imagem) */
@@ -308,7 +309,7 @@
     body.locked #login { flex-direction:row; } .lgfoto { flex:1 1 60%; padding:56px; } .lgfoto::after { background:linear-gradient(180deg,rgba(8,56,65,0) 45%,rgba(8,56,65,.75)); } .lgfoto h1 { font-size:clamp(11rem,18vw,17rem); } #lgForm { flex:0 0 480px; max-width:none; justify-content:center; padding:48px 64px; } #lgForm > p { font:400 2.2rem/1.1 var(--serif); color:#fff; margin-bottom:32px; }
   }
   @media (min-width:1500px) { #dFab { right:28px; border-radius:36px; background:var(--mar); color:#fff; display:flex; align-items:center; gap:12px; padding:7px 22px 7px 7px; } #dFab .orb { width:46px; height:46px; padding:2px; } #dFab .dlbl { display:block; font-weight:600; } }
-  @media (min-width:375px) and (max-width:599px) { .tk-route { padding-right:58px; } } /* a Dananfer flutua nesse canto */
+  @media (max-width:599px) { .tk-route { padding-right:58px; } } @media (max-width:374px) { .tk-route li { font-size:.74rem; padding-right:2px; } } /* a Dananfer flutua nesse canto */
   @media (max-width:359px) { .fcode b { font-size:.98rem; letter-spacing:0; } .fcode.main b { font-size:1.2rem; } .dsug { grid-template-columns:1fr; } .sr .p b, .fl2 b { font-size:1.65rem; } .tabbtn { font-size:.66rem; } .wrow { gap:8px; grid-template-columns:50px 26px minmax(0,1fr) auto; } }
   @media (max-height:640px) and (max-width:899px) { .lgfoto { min-height:170px; flex-basis:170px; } }
   @media (prefers-reduced-motion:reduce) { html { scroll-behavior:auto; } *, *::before, *::after { animation:none !important; transition:none !important; } }
